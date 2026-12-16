@@ -153,6 +153,33 @@ class MainCheckerTests(unittest.TestCase):
         ), self.assertRaisesRegex(MainCheckError, "exceeded the allowed size"):
             check_latest_main(Path(temp))
 
+    def test_accepts_github_canonical_lowercase_repository_url(self):
+        payload = self.payload(self.remote_sha)
+        payload["html_url"] = f"https://github.com/veriklar-nexus/arvilo/commit/{self.remote_sha}"
+        with tempfile.TemporaryDirectory() as temp, patch(
+            "core.control_center.update.main_checker.subprocess.run",
+            side_effect=self.run_git(),
+        ), patch(
+            "core.control_center.update.main_checker.urlopen",
+            return_value=FakeResponse(payload),
+        ):
+            result = check_latest_main(Path(temp))
+        self.assertEqual(result.status, "available")
+        self.assertEqual(result.latest_commit, self.remote_sha)
+        self.assertEqual(result.commit_url, payload["html_url"])
+
+    def test_rejects_commit_url_for_a_different_commit(self):
+        payload = self.payload(self.remote_sha)
+        payload["html_url"] = f"https://github.com/Veriklar-Nexus/arvilo/commit/{self.local_sha}"
+        with tempfile.TemporaryDirectory() as temp, patch(
+            "core.control_center.update.main_checker.subprocess.run",
+            side_effect=self.run_git(),
+        ), patch(
+            "core.control_center.update.main_checker.urlopen",
+            return_value=FakeResponse(payload),
+        ), self.assertRaisesRegex(MainCheckError, "unexpected Main commit URL"):
+            check_latest_main(Path(temp))
+
     def test_rejects_untrusted_commit_url(self):
         payload = self.payload(self.remote_sha)
         payload["html_url"] = "https://example.com/commit/" + self.remote_sha

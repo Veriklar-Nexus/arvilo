@@ -146,14 +146,14 @@ def check_latest_main(
     commit = commit.lower()
 
     html_url = payload.get("html_url")
-    expected_prefix = f"https://github.com/{GITHUB_REPOSITORY}/commit/"
+    expected_path = f"/{GITHUB_REPOSITORY}/commit/{commit}"
     if not isinstance(html_url, str):
         raise MainCheckError("GitHub returned an unexpected Main commit URL.")
     parsed_url = urlparse(html_url)
     if (
-        parsed_url.scheme != "https"
-        or parsed_url.netloc != "github.com"
-        or not html_url.startswith(expected_prefix)
+        parsed_url.scheme.casefold() != "https"
+        or parsed_url.netloc.casefold() != "github.com"
+        or parsed_url.path.casefold() != expected_path.casefold()
         or parsed_url.query
         or parsed_url.fragment
     ):
