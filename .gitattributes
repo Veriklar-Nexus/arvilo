@@ -42,3 +42,5 @@
 *.webp binary
 *.ico binary
 *.pdf binary
+
+arvilo text eol=lf
