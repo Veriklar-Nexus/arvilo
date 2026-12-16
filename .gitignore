@@ -5,6 +5,15 @@
 /.zed/
 /dev/
 
+# Project-managed runtime downloads and generated local state.
+/essentials/runtime/environment/
+/essentials/runtime/python/
+/essentials/runtime/tools/
+/essentials/runtime/packages/
+/essentials/runtime/state/
+/essentials/runtime/temp/
+/essentials/runtime/xdg/
+
 # User-owned data: databases, preferences, models, generated outputs,
 # and locally installed tools or packages.
 /data/
