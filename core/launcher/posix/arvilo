@@ -1,0 +1,261 @@
+#!/bin/sh
+# Portable POSIX entry point.
+# Command validation and readiness checks are barriers; only setup may prepare or repair.
+set -eu
+SCRIPT_DIR=$(CDPATH= cd -P "$(dirname "$0")" && pwd)
+. "$SCRIPT_DIR/encoding.sh"
+ROOT=$(CDPATH= cd -P "$SCRIPT_DIR/../../.." && pwd)
+ENV_ROOT="$ROOT/essentials/runtime"
+BOOTSTRAP="$ENV_ROOT/bootstrap.sh"
+CLI="$ROOT/core/control_center/core/cli/main.py"
+# Resolve the interpreter from this project's environment state first.
+# If no usable state path is recorded, retain the bootstrap's project-local default.
+STATE="$ENV_ROOT/state/environment.json"
+PYTHON="$ENV_ROOT/environment/.venv/bin/python"
+if [ -f "$STATE" ]; then
+  SAVED_VENV=$(sed -n 's/.*"venv"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$STATE" | head -n 1)
+  case "$SAVED_VENV" in
+    essentials/runtime/*)
+      VENV_DIRECTORY="$ROOT/$SAVED_VENV"
+      case "$VENV_DIRECTORY/" in
+        "$ENV_ROOT"/*) PYTHON="$VENV_DIRECTORY/bin/python" ;;
+      esac
+      ;;
+  esac
+fi
+case "$PWD/" in
+  "$ROOT/"*) ;;
+  *) printf '%s\n' 'ARVILO can only run from within its own project directory.' >&2; exit 2 ;;
+esac
+COMMAND=${1:-help}
+
+# The local-only root dev/ directory is the Super Admin privilege marker.
+# Route privileged utilities before identity recovery so reset_setup can clear
+# registration data without the launcher recreating it first.
+if [ -d "$ROOT/dev" ] && [ "$COMMAND" = reset_setup ] && [ -f "$ROOT/dev/cli/reset_setup.sh" ]; then
+  shift
+  exec sh "$ROOT/dev/cli/reset_setup.sh" "$@"
+fi
+
+# Reuse the saved platform profile on normal startup. Detect the host again
+# only when the profile is absent/invalid or the project has moved.
+VALIDATORS="$ROOT/core/control_center/system/validation/validators.sh"
+[ -f "$VALIDATORS" ] || { echo 'ARVILO identity validators are missing.' >&2; exit 2; }
+. "$VALIDATORS"
+SYSTEM_INFO="$ROOT/data/registration/system_info.json"
+PROJECT_REGISTRATION="$ROOT/data/registration/registration.json"
+PROFILE_VALID=0
+if [ -f "$SYSTEM_INFO" ] && [ -f "$PROJECT_REGISTRATION" ] &&
+   grep -Eq '"schema_version"[[:space:]]*:[[:space:]]*1([,[:space:]]|$)' "$SYSTEM_INFO" &&
+   grep -Eq '"status"[[:space:]]*:[[:space:]]*"success"' "$SYSTEM_INFO" &&
+   grep -Eq '"stage"[[:space:]]*:[[:space:]]*"system_detection"' "$SYSTEM_INFO"; then
+  SAVED_OS=$(qv_validation_extract_field os "$SYSTEM_INFO")
+  SAVED_ARCH=$(qv_validation_extract_field architecture "$SYSTEM_INFO")
+  SAVED_PLATFORM=$(qv_validation_extract_field platform "$SYSTEM_INFO")
+  case "$SAVED_OS" in linux|macos) ;;
+    *) SAVED_OS= ;;
+  esac
+  case "$SAVED_ARCH" in x86_64|arm64) ;;
+    *) SAVED_ARCH= ;;
+  esac
+  if [ -n "$SAVED_OS" ] && [ -n "$SAVED_ARCH" ] &&
+     [ "$SAVED_PLATFORM" = "$SAVED_OS-$SAVED_ARCH" ] &&
+     qv_validate_project_registration "$PROJECT_REGISTRATION" "$ROOT"; then
+    PROFILE_VALID=1
+  fi
+fi
+if [ "$PROFILE_VALID" -ne 1 ]; then
+  IDENTITY_HELPER="$ROOT/core/launcher/identity/ensure_identity.sh"
+  [ -f "$IDENTITY_HELPER" ] || { echo 'ARVILO project identity helper is missing.' >&2; exit 2; }
+  sh "$IDENTITY_HELPER" "$ROOT"
+fi
+SETUP_ORCHESTRATOR="$ROOT/core/control_center/system/setup/setup.sh"
+MANIFEST="$ENV_ROOT/manifests/bootstrap_manifest.json"
+BASE_PYTHON=""
+
+arvilo_find_base_python() {
+  expected_version=$(sed -n 's/.*"python_version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$MANIFEST" | head -n 1)
+  [ -n "$expected_version" ] || return 1
+  [ -d "$ENV_ROOT/python" ] || return 1
+  BASE_PYTHON=$(find "$ENV_ROOT/python" \( -type f -o -type l \) \( -name python -o -name python3 -o -name "python$expected_version" \) -print 2>/dev/null |
+    while IFS= read -r candidate; do
+      case "$candidate" in "$ENV_ROOT/python"/*) ;; *) continue ;; esac
+      [ -x "$candidate" ] || continue
+      if "$candidate" -I -S -c 'import platform,sys; sys.exit(0 if platform.python_version()==sys.argv[1] else 1)' "$expected_version" >/dev/null 2>&1; then
+        printf '%s\n' "$candidate"
+        break
+      fi
+    done)
+  [ -n "$BASE_PYTHON" ]
+}
+
+# Local-only Super Admin publishing utility; omitted from public help.
+if [ "$COMMAND" = publish ] && [ -d "$ROOT/dev" ]; then
+  PUBLISH_SCRIPT="$ROOT/dev/cli/publish.py"
+  [ -f "$PUBLISH_SCRIPT" ] || { echo 'The local publishing utility is missing.' >&2; exit 2; }
+  arvilo_find_base_python || {
+    echo "ARVILO's managed Python runtime is unavailable. Run 'arvilo setup' first." >&2
+    exit 2
+  }
+  exec "$BASE_PYTHON" -B "$PUBLISH_SCRIPT"
+fi
+
+arvilo_unknown_command() {
+  printf '%s\n' "Oops! I couldn't recognize that command." "What you can do: Run 'arvilo help' to explore the available commands."
+}
+arvilo_not_ready() {
+  printf '%s\n' "Sorry! ARVILO isn't set up yet." "What you can do: Run 'arvilo setup' to get it ready, then try again."
+}
+arvilo_native_doctor() {
+  # Pre-Setup mode: inspect only prerequisites required to execute Setup.
+  # Setup-created registration, host identity, runtime, and state are not prerequisites.
+  issues=""
+  add_issue() {
+    issues="${issues}  - $1
+"
+  }
+  check_file() {
+    required_file=$1
+    label=$2
+    if [ ! -f "$required_file" ]; then
+      add_issue "$label is missing."
+    fi
+  }
+
+  check_file "$SETUP_ORCHESTRATOR" 'System setup orchestrator'
+  check_file "$ROOT/core/control_center/system/setup/system_detection/system_detection.sh" 'System detection module'
+  check_file "$ROOT/core/control_center/system/setup/project_detection/project_registration.sh" 'Project registration module'
+  check_file "$ROOT/core/control_center/system/validation/validators.sh" 'System validation module'
+  check_file "$ENV_ROOT/validation/tools/executable_version.sh" 'Executable version validator'
+  check_file "$ENV_ROOT/validation/python/python_runtime.sh" 'Python runtime validator'
+  check_file "$ENV_ROOT/validation/python/virtual_environment.sh" 'Virtual environment validator'
+  check_file "$ENV_ROOT/validation/environment/environment_state.sh" 'Environment state validator'
+  check_file "$ENV_ROOT/validation/environment/dependency_sync.sh" 'Dependency synchronization validator'
+  check_file "$BOOTSTRAP" 'Environment bootstrap'
+  check_file "$ROOT/core/control_center/app/version.json" 'Product version metadata'
+
+  case "$(uname -s)" in
+    Darwin) current_os=macos ;;
+    Linux) current_os=linux ;;
+    *)
+      add_issue 'This operating system is not supported by the POSIX Setup launcher.'
+      current_os=unsupported
+      ;;
+  esac
+  machine=$(uname -m 2>/dev/null || true)
+  case "$machine" in
+    x86_64|amd64|x64) current_arch=x86_64 ;;
+    aarch64|arm64) current_arch=arm64 ;;
+    *)
+      add_issue "This system architecture is not supported: $machine."
+      current_arch=unsupported
+      ;;
+  esac
+
+  MANIFEST="$ENV_ROOT/manifests/bootstrap_manifest.json"
+  PY_VERSION=""
+  UV_VERSION=""
+  if [ -f "$MANIFEST" ]; then
+    PY_VERSION=$(sed -n 's/.*"python_version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$MANIFEST" | head -n 1)
+    UV_VERSION=$(sed -n 's/.*"uv_version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$MANIFEST" | head -n 1)
+  fi
+  if [ -z "$PY_VERSION" ] || [ -z "$UV_VERSION" ]; then
+    add_issue 'Pinned environment manifest is missing or invalid.'
+  else
+    platform_key="$current_os-$current_arch"
+    if ! grep -Fq "\"$platform_key\"" "$MANIFEST" ||
+       ! grep -A 8 -F "\"$platform_key\"" "$MANIFEST" | grep -q '"url"' ||
+       ! grep -A 8 -F "\"$platform_key\"" "$MANIFEST" | grep -q '"sha256"' ||
+       ! grep -A 8 -F "\"$platform_key\"" "$MANIFEST" | grep -q '"archive"' ||
+       ! grep -A 8 -F "\"$platform_key\"" "$MANIFEST" | grep -q '"executable"'; then
+      add_issue "Pinned uv runtime is unavailable or incomplete for $platform_key."
+    fi
+  fi
+
+  LOCK="$ENV_ROOT/manifests/application-requirements.lock"
+  if [ ! -s "$LOCK" ]; then
+    add_issue 'Dependency lockfile is missing or empty.'
+  fi
+
+  for command_name in curl tar sed grep uname awk head date cat find cp chmod mv mkdir rm stat wc cut sleep kill printenv; do
+    if ! command -v "$command_name" >/dev/null 2>&1; then
+      add_issue "Required system command is unavailable: $command_name."
+    fi
+  done
+  if ! command -v sha256sum >/dev/null 2>&1 && ! command -v shasum >/dev/null 2>&1; then
+    add_issue 'A SHA-256 verification command (sha256sum or shasum) is unavailable.'
+  fi
+
+  if [ -z "$issues" ]; then
+    printf '%s\n' "Doctor didn't find any errors so far."
+    printf '%s\n' "What you can do: Run 'arvilo setup' to get it ready."
+    return 0
+  fi
+  printf '%s' "$issues"
+  printf '\n%s\n' "What you can do: Fix the reported prerequisite issue(s), then run 'arvilo setup'."
+  return 2
+}
+case "$COMMAND" in
+  help|--help|-h|version|setup|start|doctor|update) ;;
+  *) arvilo_unknown_command >&2; exit 2 ;;
+esac
+
+if [ "$COMMAND" = help ] || [ "$COMMAND" = --help ] || [ "$COMMAND" = -h ]; then
+  cat <<'ARVILO_HELP'
+ARVILO - Intent-driven AI Agent Platform
+Welcome! I'm ARVILO. I'll help you get started.
+
+Getting Started:
+  Run 'arvilo setup' to prepare your environment.
+
+Available Commands:
+  arvilo help       Show available commands and usage.
+  arvilo version    Show the installed ARVILO version.
+  arvilo setup      Prepare or repair the project environment.
+  arvilo start      Start ARVILO.
+  arvilo doctor     Diagnose Setup readiness and issues.
+  arvilo update     Choose Release or Main and check for updates.
+ARVILO_HELP
+  exit 0
+fi
+
+if [ "$COMMAND" = setup ]; then
+  [ -f "$CLI" ] || { echo 'ARVILO Python CLI is missing.' >&2; exit 2; }
+  if arvilo_find_base_python; then
+    if "$BASE_PYTHON" -B "$CLI" --check-awake >/dev/null 2>&1; then
+      exec "$BASE_PYTHON" -B "$CLI" --check-awake
+    fi
+  else
+    printf "Let's get ARVILO ready...\n"
+    [ -f "$BOOTSTRAP" ] || { echo 'ARVILO bootstrap is missing.' >&2; exit 2; }
+    QV_BOOTSTRAP_BASE_ONLY=1 sh "$BOOTSTRAP"
+    arvilo_find_base_python || { echo 'Managed base Python could not be prepared.' >&2; exit 2; }
+  fi
+  exec "$BASE_PYTHON" -B "$CLI" setup
+fi
+
+if [ ! -f "$STATE" ] && [ "$COMMAND" != doctor ]; then
+  arvilo_not_ready
+  exit 2
+fi
+
+if ! arvilo_find_base_python; then
+  if [ "$COMMAND" = doctor ] && [ ! -f "$STATE" ]; then
+    arvilo_native_doctor
+    exit $?
+  fi
+  if [ "$COMMAND" = doctor ]; then
+    printf '%s\n' '✗ Setup' '  - The managed base Python runtime is unavailable.' '' "What you can do: Run 'arvilo setup' to repair the project environment."
+  else
+    printf '%s\n' "ARVILO's managed runtime is unavailable." "What you can do: Run 'arvilo setup' to repair the project environment."
+  fi
+  exit 2
+fi
+
+if [ ! -f "$STATE" ] && [ "$COMMAND" != doctor ]; then
+  arvilo_not_ready
+  exit 2
+fi
+
+shift
+exec "$BASE_PYTHON" -B "$CLI" "$COMMAND" "$@"
