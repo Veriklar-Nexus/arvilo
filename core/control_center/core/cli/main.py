@@ -580,7 +580,7 @@ def start_arvilo() -> int:
         print("What you can do: Run 'arvilo doctor' to diagnose the issue.")
         return 2
 
-    from quantvex_agents.qivra import start_qivra
+    from arvilo_agents.qivra import start_qivra
 
     return start_qivra()
 

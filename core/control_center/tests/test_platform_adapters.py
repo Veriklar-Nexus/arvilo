@@ -5,6 +5,7 @@ import os
 import stat
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from core.control_center.platform.context import detect_platform_context
@@ -107,12 +108,14 @@ class PlatformAdapterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             target = Path(directory) / "tool"
             target.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-            target.chmod(stat.S_IRUSR | stat.S_IWUSR)
-            adapter.prepare_executable(target)
-            mode = stat.S_IMODE(target.stat().st_mode)
-            self.assertTrue(mode & stat.S_IXUSR)
-            self.assertFalse(mode & stat.S_IXGRP)
-            self.assertFalse(mode & stat.S_IXOTH)
+            # Simulate POSIX permission bits so this test is portable to Windows,
+            # whose filesystem does not expose Unix execute bits through chmod.
+            with patch(
+                "core.control_center.platform.linux.stat.S_IMODE",
+                return_value=stat.S_IRUSR | stat.S_IWUSR,
+            ), patch.object(Path, "chmod") as chmod:
+                adapter.prepare_executable(target)
+            chmod.assert_called_once_with(stat.S_IRUSR | stat.S_IWUSR | stat.S_IXUSR)
 
     def test_linux_adapter_does_not_override_explicit_locale(self) -> None:
         context = detect_platform_context(
