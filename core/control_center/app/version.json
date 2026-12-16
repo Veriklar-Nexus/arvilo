@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "product": "ARVILO",
+  "version": "0.0.3-alpha1",
+  "release_stage": "alpha",
+  "channel": "alpha"
+}
