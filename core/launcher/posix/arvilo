@@ -214,7 +214,7 @@ Available Commands:
   arvilo setup      Prepare or repair the project environment.
   arvilo start      Start ARVILO.
   arvilo doctor     Diagnose Setup readiness and issues.
-  arvilo update     Choose Release or Main and check for updates.
+  arvilo update     Check for updates from Main.
 ARVILO_HELP
   exit 0
 fi
