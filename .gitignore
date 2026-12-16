@@ -1,0 +1,62 @@
+# ARVILO - generated, machine-local, and private workspace files
+
+# Developer-local workspace and editor configuration.
+/.agents/
+/.zed/
+/dev/
+
+# User-owned data: databases, preferences, models, generated outputs,
+# and locally installed tools or packages.
+/data/
+
+# Python virtual environments and package environments.
+.venv/
+venv/
+env/
+__pypackages__/
+
+# Python bytecode and test/tool caches.
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.pytype/
+.pyright/
+.pyre/
+.dmypy.json
+.tox/
+.nox/
+.hypothesis/
+.coverage
+.coverage.*
+coverage.xml
+coverage/
+htmlcov/
+*.py,cover
+
+# Build and packaging output.
+build/
+dist/
+*.egg-info/
+
+# Local environment variables and credentials.
+.env
+.env.*
+!.env.example
+!.env.template
+
+# Temporary files, logs, caches, and editor/OS metadata.
+*.tmp
+*.partial
+*.log
+*.swp
+*.swo
+*~
+/tmp/
+/temp/
+.cache/
+.DS_Store
+Thumbs.db
+Desktop.ini
