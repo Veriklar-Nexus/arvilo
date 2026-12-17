@@ -75,10 +75,11 @@ Please read [SECURITY.md](SECURITY.md) for the project's current security status
 
 ## Project documentation
 
+- [How to Use ARVILO](HOW_TO_USE.md) — installation, setup, available CLI commands, updates and troubleshooting.
 - [Contributing](CONTRIBUTING.md) — collaboration process and contribution expectations.
 - [Security Policy](SECURITY.md) — security status and vulnerability-reporting guidance.
 
-Additional installation, usage, architecture and licensing documentation will be published as the corresponding project foundations are established.
+The How to Use guide documents ARVILO's currently implemented installation, setup and CLI workflows. Architecture documentation will be expanded as the platform foundations are established.
 
 ---
 
