@@ -183,7 +183,7 @@ function Write-ARVILONativeDoctor {
     }
 
     if ($issues.Count -eq 0) {
-        Write-Host "Doctor didn't find any errors so far."
+        Write-Host "I haven't found any errors so far."
         Write-Host "What you can do: Run 'arvilo setup' to get it ready."
         return $true
     }
@@ -216,12 +216,13 @@ if ($commandName -in @('help', '--help', '-h')) {
 
 if ($commandName -eq 'setup') {
     if (-not (Test-Path -LiteralPath $cli -PathType Leaf)) { throw 'ARVILO Python CLI is missing.' }
-    [Console]::WriteLine(($primaryColor + "Let's get ARVILO ready..." + [char]27 + "[0m"))
     $basePython = Find-ARVILOBasePython
     if ($basePython) {
         & $basePython -B $cli --check-awake 2>$null
         if ($LASTEXITCODE -eq 0) { exit 0 }
-    } else {
+    }
+    [Console]::WriteLine(($primaryColor + "Let's get everything ready..." + [char]27 + "[0m"))
+    if (-not $basePython) {
         if (-not (Test-Path -LiteralPath $bootstrap -PathType Leaf)) { throw 'ARVILO bootstrap is missing.' }
         $previousBaseOnly = $env:QV_BOOTSTRAP_BASE_ONLY
         try {

@@ -53,7 +53,7 @@ class RevisionStateTests(unittest.TestCase):
             subprocess.run(["git", "init", str(root)], capture_output=True, check=True)
             version = root / "core/control_center/app/version.json"
             version.parent.mkdir(parents=True)
-            version.write_text('{"product":"ARVILO","version":"0.0.3-alpha1"}', encoding="utf-8")
+            version.write_text('{"product":"ARVILO","version":"0.0.0-alpha"}', encoding="utf-8")
             other = root / "core/control_center/app.py"
             other.write_text("local source edit", encoding="utf-8")
             version_name = "core/control_center/app/version.json"

@@ -383,7 +383,7 @@ def run_setup() -> int:
         print("      Review the setup log and retry 'arvilo setup'.")
         return 2
     print()
-    print("Wow! ARVILO is ready!")
+    print("Wow! I'm ready!")
     return 0
 
 
@@ -711,7 +711,7 @@ def main(argv: list[str] | None = None) -> int:
         _reconfigure = getattr(sys.stdout, "reconfigure", None)
         if callable(_reconfigure):
             _reconfigure(encoding="utf-8")
-        print("Hey! ARVILO is already set up.")
+        print("Hey! I'm all set up.")
         print("✓ Let's get to work!")
         return 0
 

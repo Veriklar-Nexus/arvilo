@@ -59,7 +59,6 @@ $currentArchitecture = Get-ARVILOHostArchitecture
 $currentOSVersion = Get-ARVILOHostOSVersion -CurrentOS $currentOS
 $currentExecutionEnvironment = Get-ARVILOHostExecutionEnvironment -CurrentOS $currentOS
 $systemInfoValid = Test-QVSystemInfo -Path $systemInfoPath -CurrentOS $currentOS -CurrentArchitecture $currentArchitecture -CurrentOSVersion $currentOSVersion -CurrentExecutionEnvironment $currentExecutionEnvironment
-$systemInfoChanged = -not $systemInfoValid
 if (-not $systemInfoValid) {
     $modulePath = Join-Path $PSScriptRoot 'system_detection\system_detection.psm1'
     if (-not (Test-Path -LiteralPath $modulePath -PathType Leaf)) { throw 'ARVILO system detection module is missing.' }
@@ -85,7 +84,6 @@ $projectRegistration = Register-QVProject -Context @{
 if ($projectRegistration.status -ne 'success') { throw ("Project registration failed: " + ($projectRegistration.errors -join '; ')) }
 $registrationPath = Join-Path $registrationDirectory 'registration.json'
 if (-not (Test-QVProjectRegistration -Path $registrationPath -ProjectRoot $projectRoot)) { throw 'Project registration failed its read-only validation.' }
-$projectRegistrationChanged = ($projectRegistration.data.action -ne 'reused')
 
 # Setup only maintains project-local system and project registration.
 # It never changes user/system PATH, shell profiles, or global command registration.

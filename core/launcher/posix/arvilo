@@ -187,7 +187,7 @@ arvilo_native_doctor() {
   fi
 
   if [ -z "$issues" ]; then
-    printf '%s\n' "Doctor didn't find any errors so far."
+    printf '%s\n' "I haven't found any errors so far."
     printf '%s\n' "What you can do: Run 'arvilo setup' to get it ready."
     return 0
   fi
@@ -225,8 +225,9 @@ if [ "$COMMAND" = setup ]; then
     if "$BASE_PYTHON" -B "$CLI" --check-awake >/dev/null 2>&1; then
       exec "$BASE_PYTHON" -B "$CLI" --check-awake
     fi
-  else
-    printf "Let's get ARVILO ready...\n"
+  fi
+  printf "Let's get everything ready...\n"
+  if [ -z "$BASE_PYTHON" ]; then
     [ -f "$BOOTSTRAP" ] || { echo 'ARVILO bootstrap is missing.' >&2; exit 2; }
     QV_BOOTSTRAP_BASE_ONLY=1 sh "$BOOTSTRAP"
     arvilo_find_base_python || { echo 'Managed base Python could not be prepared.' >&2; exit 2; }

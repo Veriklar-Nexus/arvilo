@@ -22,7 +22,7 @@ class MainUpdateInstallerTests(unittest.TestCase):
             local_version = root / "core/control_center/app/version.json"
             local_version.parent.mkdir(parents=True, exist_ok=True)
             local_version.write_text(json.dumps({
-                "schema_version": 1, "product": "ARVILO", "version": "0.0.3-alpha1",
+                "schema_version": 1, "product": "ARVILO", "version": "0.0.0-alpha",
                 "release_stage": "alpha", "channel": "alpha",
             }), encoding="utf-8")
             staging = root / "essentials/runtime/temp/update/main/stage"
@@ -72,7 +72,7 @@ class MainUpdateInstallerTests(unittest.TestCase):
             self.assertEqual(old_cli.read_text(encoding="utf-8"), "new cli source")
             self.assertEqual(result.installed_files, len(files) - 1)
             self.assertIn("core/control_center/app/version.json", result.preserved_local_files)
-            self.assertEqual(json.loads(local_version.read_text(encoding="utf-8"))["version"], "0.0.3-alpha1")
+            self.assertEqual(json.loads(local_version.read_text(encoding="utf-8"))["version"], "0.0.0-alpha")
             self.assertFalse(result.package_sync_performed)
             self.assertFalse((root / "backup").exists())
 

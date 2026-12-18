@@ -17,7 +17,7 @@ def load_terminal_palette() -> dict[str, tuple[int, int, int]]:
         data = json.loads(THEME_FILE.read_text(encoding="utf-8"))
         colors = data["colors"]
         palette = {}
-        for role, fallback in DEFAULT_PALETTE.items():
+        for role in DEFAULT_PALETTE:
             rgb = colors[role]["rgb"]
             if (not isinstance(rgb, list) or len(rgb) != 3
                     or any(type(channel) is not int or not 0 <= channel <= 255 for channel in rgb)):

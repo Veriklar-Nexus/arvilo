@@ -62,7 +62,22 @@ class CommandGateTests(unittest.TestCase):
             with redirect_stdout(output):
                 result = cli.main(["--check-awake"])
         self.assertEqual(result, 0)
-        self.assertEqual(output.getvalue(), "Hey! ARVILO is already set up.\n✓ Let's get to work!\n")
+        self.assertEqual(output.getvalue(), "Hey! I'm all set up.\n✓ Let's get to work!\n")
+
+    def test_native_setup_launchers_skip_opening_for_healthy_installations(self) -> None:
+        root = Path(__file__).resolve().parents[3]
+        windows = (root / "core/launcher/windows/arvilo.ps1").read_text(encoding="utf-8-sig")
+        posix = (root / "core/launcher/posix/arvilo").read_text(encoding="utf-8")
+
+        windows_setup = windows[windows.index("if ($commandName -eq 'setup') {"):]
+        windows_opening = windows_setup.index("Let's get everything ready...")
+        self.assertLess(windows_setup.index("$basePython = Find-ARVILOBasePython"), windows_opening)
+        self.assertLess(windows_setup.index("if ($LASTEXITCODE -eq 0) { exit 0 }"), windows_opening)
+
+        posix_setup = posix[posix.index('if [ "$COMMAND" = setup ]; then'):]
+        posix_opening = posix_setup.index("Let's get everything ready...")
+        self.assertLess(posix_setup.index('exec "$BASE_PYTHON" -B "$CLI" --check-awake'), posix_opening)
+        self.assertIn('if [ -z "$BASE_PYTHON" ]; then', posix_setup)
 
     def test_status_is_not_a_supported_public_command(self) -> None:
         self.assertNotIn("status", cli.VALID_COMMANDS)
@@ -182,7 +197,7 @@ class SetupGateTests(unittest.TestCase):
         setup.assert_called_once()
         verify.assert_called_once()
         self.assertEqual(verify.call_args.args[0][-1], "--check-session-ready")
-        self.assertEqual(output.getvalue(), "\nWow! ARVILO is ready!\n")
+        self.assertEqual(output.getvalue(), "\nWow! I'm ready!\n")
     def test_setup_reports_orchestrator_failure(self) -> None:
         with patch(
             "core.control_center.setup.orchestrator.SetupOrchestrator.run",
